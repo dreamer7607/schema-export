@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "drive_folder_id": "1frrJKSD_U9VSXvGXVHkrSadSNene-wa1",
+  "drive_folder_name": "Schema Export",
+  "project_name": "Schema Export",
+  "manifest_path": ".drive-sync-manifest.json",
+  "state_issue_title": "[UNDO REDO STATE]",
+  "retention_days": 90,
+  "mdm_repository": "dreamer7607/master-drive-manager",
+  "control_issue_number": 1
+}
