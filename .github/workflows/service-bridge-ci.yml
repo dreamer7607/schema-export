@@ -1,0 +1,41 @@
+name: Service Bridge CI
+
+on:
+  push:
+    branches: [feature/service-bridge-direct-v1]
+    paths:
+      - ".github/scripts/**"
+      - ".github/workflows/rollback.yml"
+      - ".github/workflows/rollback-approve-comment.yml"
+      - ".github/ISSUE_TEMPLATE/rollback-previous.yml"
+      - ".github/workflows/service-bridge-callback.yml"
+      - ".github/workflows/service-bridge.yml"
+      - ".github/workflows/service-bridge-ci.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/scripts/**"
+      - ".github/workflows/rollback.yml"
+      - ".github/workflows/service-bridge-callback.yml"
+      - ".github/workflows/service-bridge.yml"
+      - ".github/workflows/service-bridge-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Compile Service Bridge and related scripts
+        run: python -m compileall -q .github/scripts
+      - name: Run Service Bridge and rollback unit tests
+        run: |
+          python -m unittest discover -s .github/scripts/tests -p 'test_service_bridge_*.py' -v
+          python -m unittest discover -s .github/scripts/tests -p 'test_rollback_plan.py' -v
+          python -m unittest discover -s .github/scripts/tests -p 'test_rollback_ui.py' -v
