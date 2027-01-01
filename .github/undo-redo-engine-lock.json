@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "engine_version": "1.0.10",
+  "engine_version": "1.0.11",
   "canonical_repository": "dreamer7607/master-drive-manager",
   "canonical_directory": ".github/shared/undo-redo",
   "files": [
@@ -73,8 +73,8 @@
     {
       "service_path": ".github/workflows/drive-sync.yml",
       "canonical_path": ".github/shared/undo-redo/workflows/drive-sync.yml",
-      "sha256": "8818b57769ea4cfb8cb9ff4ef38b996d19baff3050ea4e2117e5f542b44ed26c",
-      "bytes": 4898
+      "sha256": "1c52f96801e3583611202ace42f9b7ee12bd14dcfe26996adddaca21a7068667",
+      "bytes": 5297
     },
     {
       "service_path": ".github/workflows/rollback-approve-comment.yml",

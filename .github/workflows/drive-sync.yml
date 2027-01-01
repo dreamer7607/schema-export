@@ -63,7 +63,7 @@ jobs:
       (github.event_name == 'issues' && github.event.action == 'edited' &&
        github.event.sender.login == github.repository_owner &&
        !github.event.issue.pull_request &&
-       github.event.issue.number == 1)
+       contains(github.event.issue.body, 'DRIVE_SYNC_COMMAND='))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -77,6 +77,13 @@ jobs:
       - name: Load validated service-neutral configuration
         id: service_config
         run: python .github/scripts/load_undo_redo_config.py github-output
+
+      - name: Bind request to the configured Control Issue before authentication
+        if: github.event_name == 'issues'
+        env:
+          REQUESTED_CONTROL_ISSUE: ${{ github.event.issue.number }}
+          CONFIGURED_CONTROL_ISSUE: ${{ steps.service_config.outputs.control_issue_number }}
+        run: test "$REQUESTED_CONTROL_ISSUE" = "$CONFIGURED_CONTROL_ISSUE"
 
       - id: auth
         name: Authenticate to Google Drive with repository-scoped WIF
