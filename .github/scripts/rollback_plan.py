@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
 """Read-only Git target_commit to Drive rollback planner; never mutates Drive or Git."""
+from concurrent.futures import ThreadPoolExecutor
+from time import perf_counter
+
 import hashlib, importlib.util, json, os, pathlib, re, subprocess, sys, tempfile, uuid
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from load_undo_redo_config import load as load_config
@@ -110,10 +113,13 @@ def request():
 
 def drive_snapshot(engine):
     """Read and hash the live Master Drive inventory without mutating Drive."""
+    started = perf_counter()
     before = engine.collect_files()
-    current = {}
+    listed = perf_counter()
     token = os.environ["ACCESS_TOKEN"]
-    for path, meta in sorted(before.items()):
+
+    def read_file(item):
+        path, meta = item
         url = engine.API + "/" + engine.urllib.parse.quote(meta["id"], safe="") + "?alt=media"
         data = engine.request_bytes(url, {"Authorization": "Bearer " + token}, timeout=120)
         if meta.get("size") is not None and len(data) != meta["size"]:
@@ -121,8 +127,16 @@ def drive_snapshot(engine):
         expected_md5 = meta.get("md5_checksum")
         if expected_md5 and hashlib.md5(data, usedforsecurity=False).hexdigest() != expected_md5:
             fail("Drive download MD5 mismatch during rollback planning: " + path)
-        current[path] = {"sha256": hashlib.sha256(data).hexdigest(), "size": len(data),
-                         "mime_type": meta.get("mime_type") or "application/octet-stream", "bytes": data}
+        return path, {
+            "sha256": hashlib.sha256(data).hexdigest(),
+            "size": len(data),
+            "mime_type": meta.get("mime_type") or "application/octet-stream",
+            "bytes": data,
+        }
+
+    with ThreadPoolExecutor(max_workers=4) as workers:
+        current = dict(workers.map(read_file, sorted(before.items())))
+    downloaded = perf_counter()
     after = engine.collect_files()
     def stable_view(items):
         return sorted((p, m.get("id"), m.get("size"), m.get("md5_checksum"),
@@ -130,6 +144,13 @@ def drive_snapshot(engine):
     if stable_view(before) != stable_view(after):
         fail("Drive inventory changed during rollback planning; retry with a fresh plan.")
     fingerprint = undo_redo_core.fingerprint_records(current)
+    finished = perf_counter()
+    print(
+        f"ROLLBACK_SNAPSHOT_TIMING files={len(current)} workers=4 "
+        f"inventory_seconds={listed - started:.3f} "
+        f"download_seconds={downloaded - listed:.3f} "
+        f"recheck_seconds={finished - downloaded:.3f}"
+    )
     return current, fingerprint
 
 
