@@ -1,4 +1,54 @@
 {
-  "files": {},
+  "files": {
+    "README.md": {
+      "drive_file_id": "16aMa8_fakyujbZSE5Lr8VEtptl1buwr9",
+      "md5_checksum": "4e840b9959b6121b9a94a42797c65c78",
+      "mime_type": "text/markdown",
+      "sha256": "2c967f2b62bd557f0a9a5fb432b00dbe1824e6bf5ff4eacfb1a9813038d05be5",
+      "size": 70932
+    },
+    "build_Schema Export.bat": {
+      "drive_file_id": "1JMG2SZOHiN8-KziiLuJOiKfF3LQ4YgKj",
+      "md5_checksum": "6edffb59d8cc375138734dd45400c71b",
+      "mime_type": "application/x-msdos-program",
+      "sha256": "b0e2cf7bc7eebfef890e60a5e4efa2f4838a6a5bd7f2b48c35bb81847612a826",
+      "size": 117
+    },
+    "config.ini": {
+      "drive_file_id": "1nVKJcs0wnk2R3tq12D_83Bffh3y0ovGU",
+      "md5_checksum": "7541c16c1285bb16c5c304dbd22e8c4d",
+      "mime_type": "application/octet-stream",
+      "sha256": "b375d4db48353c85f33a34e43d64b67fa2b0a78893bb9ae37ef35c0027509f51",
+      "size": 4245
+    },
+    "schema_export.py": {
+      "drive_file_id": "1I9fan4hD_eNtMkFUfOqDUpC383kO3IQM",
+      "md5_checksum": "e7a78b6e947df9e61c9262a13932560b",
+      "mime_type": "text/x-python",
+      "sha256": "7399d6653363dd11145dfdf42da1a07872ba6f534c9db601ebc55b3b2f90a6a8",
+      "size": 317937
+    },
+    "사용_설명서.md": {
+      "drive_file_id": "1cCEwsdu2hREq64cF2GxFZEJGQTt1PZHi",
+      "md5_checksum": "20d4be0c94f56c3a2b45e83c3ece3ae2",
+      "mime_type": "text/markdown",
+      "sha256": "f9062901c739be59652fd47f581573464c43aed378c1a4ee53d2bd07f6df6666",
+      "size": 25538
+    },
+    "서버점검/mssql_smoke_test.sql": {
+      "drive_file_id": "1WpF8PVlTQPeqq3gCeZnTmnhNBAMDsbeg",
+      "md5_checksum": "e0b492141734b078890f2a06e73cff9b",
+      "mime_type": "text/x-sql",
+      "sha256": "68621c2419e3739127337782517a5a78477b1135aa9c4106ae192148380a8c30",
+      "size": 176152
+    },
+    "서버점검/mysql_smoke_test.sql": {
+      "drive_file_id": "1iTOl3uYge3dsMSTEX0bhvvmuie0zmb8b",
+      "md5_checksum": "7f59b6eb72d9ca0a64b27384772178a8",
+      "mime_type": "text/x-sql",
+      "sha256": "a7c0ea800c71847703204135d586ec20db66e87c300813f96c32f31919b24662",
+      "size": 61638
+    }
+  },
   "schema_version": 2
 }
