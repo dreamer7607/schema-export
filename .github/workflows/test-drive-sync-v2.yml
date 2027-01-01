@@ -1,0 +1,54 @@
+name: Drive Sync V2 and Rollback Planner Unit Tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/scripts/drive_sync_v2.py"
+      - ".github/scripts/rollback_plan.py"
+      - ".github/scripts/rollback_plan_core.py"
+      - ".github/scripts/undo_redo.py"
+      - ".github/scripts/undo_redo_core.py"
+      - ".github/scripts/rollback_ui.py"
+      - ".github/workflows/rollback-approve-comment.yml"
+      - ".github/workflows/service-bridge-callback.yml"
+      - ".github/workflows/undo-redo-maintenance.yml"
+      - ".github/ISSUE_TEMPLATE/undo.yml"
+      - ".github/ISSUE_TEMPLATE/redo.yml"
+      - ".github/scripts/tests/**"
+      - ".github/workflows/drive-sync.yml"
+      - ".github/workflows/rollback.yml"
+      - ".github/workflows/test-drive-sync-v2.yml"
+  push:
+    branches: [feature/drive-sync-engine-v2-pilot, feature/drive-rollback-planner]
+    paths:
+      - ".github/scripts/drive_sync_v2.py"
+      - ".github/scripts/rollback_plan.py"
+      - ".github/scripts/rollback_plan_core.py"
+      - ".github/scripts/tests/**"
+      - ".github/workflows/drive-sync.yml"
+      - ".github/workflows/rollback.yml"
+      - ".github/workflows/test-drive-sync-v2.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Validate workflow, Issue Form and configuration syntax
+        run: |
+          ruby -e 'require "yaml"; (Dir.glob(".github/workflows/*.yml") + Dir.glob(".github/ISSUE_TEMPLATE/*.yml")).each { |f| YAML.parse_file(f); puts "YAML_OK " + f }'
+          python -m json.tool .github/undo-redo-config.json > /dev/null
+          python -m json.tool .github/undo-redo-engine-lock.json > /dev/null
+      - name: Compile engines and tests
+        run: python -m compileall -q .github/scripts
+      - name: Syntax-check Service Bridge callback JavaScript
+        run: node --check .github/scripts/service_bridge_callback.js
+      - name: Run unit and integration tests
+        run: python -m unittest discover -s .github/scripts/tests -v
