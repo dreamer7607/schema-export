@@ -28,20 +28,6 @@
       "sha256": "7399d6653363dd11145dfdf42da1a07872ba6f534c9db601ebc55b3b2f90a6a8",
       "size": 317937
     },
-    "test1.txt": {
-      "drive_file_id": "1W9gFJFz95XR0kPu0rIWha6Cjzq0pbuQB",
-      "md5_checksum": "3b34e7ff2f51cb8b449b48e9af742f5a",
-      "mime_type": "text/plain",
-      "sha256": "6f220fb925d72f2fb59eae4b4abc0c209cf340ecc6c641243126e3e8e50f5bea",
-      "size": 38
-    },
-    "test2.txt": {
-      "drive_file_id": "1qlZR0vLVRMtyQg2HRrW8nEfZTAPYTJDv",
-      "md5_checksum": "3e5609d279b8527578a3203e06218b83",
-      "mime_type": "text/plain",
-      "sha256": "96bd9df23712bf0d9c7ab280f0b65073f07ea9faf37bff1ee6316a8fcb559bce",
-      "size": 38
-    },
     "사용_설명서.md": {
       "drive_file_id": "1cCEwsdu2hREq64cF2GxFZEJGQTt1PZHi",
       "md5_checksum": "20d4be0c94f56c3a2b45e83c3ece3ae2",
