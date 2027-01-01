@@ -1,0 +1,313 @@
+name: Drive Rollback Planner and Direct MDM Bridge
+
+on:
+  issues:
+    types: [opened, edited, closed]
+
+permissions:
+  contents: read
+  actions: write
+  issues: write
+  id-token: write
+
+concurrency:
+  group: undo-redo-${{ github.repository }}-drive-transaction
+  queue: max
+
+jobs:
+  plan:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      github.event_name == 'issues' && github.event.action == 'opened' &&
+      github.event.sender.login == github.repository_owner &&
+      github.event.issue.user.login == github.repository_owner &&
+      startsWith(github.event.issue.title, '[ROLLBACK PLAN]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      artifact_id: ${{ steps.upload_plan.outputs.artifact-id }}
+      artifact_digest: ${{ steps.upload_plan.outputs.artifact-digest }}
+    steps:
+      - name: Checkout current main and full Git history
+        uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Load validated service-neutral configuration
+        id: service_config
+        run: python .github/scripts/load_undo_redo_config.py github-output
+
+      - name: Run Service Bridge and rollback unit tests
+        run: |
+          python -m unittest discover -s .github/scripts/tests -p 'test_service_bridge_*.py'
+          python -m unittest discover -s .github/scripts/tests -p 'test_rollback_plan.py'
+          python -m unittest discover -s .github/scripts/tests -p 'test_rollback_ui.py'
+          python -m unittest discover -s .github/scripts/tests -p 'test_undo_redo.py'
+
+      - name: Authenticate read-only Drive preflight with existing repository-scoped WIF
+        id: drive_auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/556961090749/locations/global/workloadIdentityPools/github-automation-pool/providers/github-oidc-provider
+          service_account: github-automation-sa@my-rnd.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/drive.readonly
+          create_credentials_file: false
+
+      - name: Resolve Undo/Redo target from the 90-day state history
+        id: undo_redo_prepare
+        if: contains(github.event.issue.body, 'UNDO_REDO_ACTION=')
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_EVENT_PATH: ${{ github.event_path }}
+        run: python .github/scripts/undo_redo.py prepare
+
+      - name: Build read-only target_commit rollback plan
+        env:
+          ACCESS_TOKEN: ${{ steps.drive_auth.outputs.access_token }}
+          DRIVE_FOLDER_ID: ${{ steps.service_config.outputs.drive_folder_id }}
+          DRIVE_FOLDER_NAME: ${{ steps.service_config.outputs.drive_folder_name }}
+          PROJECT_NAME: ${{ steps.service_config.outputs.project_name }}
+          GITHUB_TOKEN: ${{ github.token }}
+          DRIVE_SYNC_MANIFEST_PATH: ${{ steps.service_config.outputs.manifest_path }}
+          UNDO_REDO_PREPARED_ACTION: ${{ steps.undo_redo_prepare.outputs.action }}
+          UNDO_REDO_PREPARED_TARGET_COMMIT: ${{ steps.undo_redo_prepare.outputs.target_commit }}
+          UNDO_REDO_PREPARED_EXPECTED_HEAD: ${{ steps.undo_redo_prepare.outputs.expected_head }}
+          UNDO_REDO_PREPARED_OPERATION_ID: ${{ steps.undo_redo_prepare.outputs.operation_id }}
+          UNDO_REDO_PREPARED_SOURCE_FINGERPRINT: ${{ steps.undo_redo_prepare.outputs.source_fingerprint }}
+          UNDO_REDO_PREPARED_TARGET_FINGERPRINT: ${{ steps.undo_redo_prepare.outputs.target_fingerprint }}
+          UNDO_REDO_PREPARED_STATE_ISSUE_NUMBER: ${{ steps.undo_redo_prepare.outputs.state_issue_number }}
+        run: python .github/scripts/rollback_plan.py
+
+      - name: Bind PREVIOUS selector to the exact resolved Git Commit
+        if: contains(github.event.issue.body, 'ROLLBACK_UI_SOURCE=PREVIOUS_DRIVE_VERSION')
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_EVENT_PATH: ${{ github.event_path }}
+        run: python .github/scripts/rollback_ui.py bind-target
+
+      - name: Upload immutable rollback plan artifact
+        id: upload_plan
+        uses: actions/upload-artifact@v6
+        with:
+          name: drive-rollback-plan-issue-${{ github.event.issue.number }}
+          path: |
+            rollback_plan.json
+            rollback_summary.md
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: Record plan identity
+        run: |
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          p=json.load(open('rollback_plan.json', encoding='utf-8'))
+          print('## Service Bridge rollback plan')
+          print('- Request ID: ' + p['request_id'])
+          print('- Current main: ' + p['current_head'])
+          print('- Target commit: ' + p['target_commit'])
+          print('- Batches: ' + str(p['counts']['batches']))
+          print('- CREATE: ' + str(p['counts']['create']))
+          print('- DELETE: ' + str(p['counts']['delete']))
+          print('- No Drive mutation, Git Push, Build or Deploy was performed.')
+          PY
+
+  dispatch_preview:
+    needs: plan
+    if: needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+
+      - name: Run Service Bridge and rollback unit tests
+        run: |
+          python -m unittest discover -s .github/scripts/tests -p 'test_service_bridge_*.py'
+          python -m unittest discover -s .github/scripts/tests -p 'test_rollback_plan.py'
+          python -m unittest discover -s .github/scripts/tests -p 'test_rollback_ui.py'
+          python -m unittest discover -s .github/scripts/tests -p 'test_undo_redo.py'
+
+      - name: Download this run's immutable rollback plan
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ needs.plan.outputs.artifact_id }}
+          ARTIFACT_DIGEST: ${{ needs.plan.outputs.artifact_digest }}
+          EXPECTED_ARTIFACT_NAME: drive-rollback-plan-issue-${{ github.event.issue.number }}
+          EXPECTED_ARTIFACT_RUN_ID: ${{ github.run_id }}
+          ARTIFACT_DESTINATION: bridge-artifact
+        run: python .github/scripts/download_verified_artifact.py
+
+      - name: Authenticate to the dedicated main-only Service Bridge WIF identity
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/556961090749/locations/global/workloadIdentityPools/service-bridge-pool/providers/github-actions-main-only
+          service_account: service-bridge-wif@my-rnd.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/cloud-platform
+          create_credentials_file: true
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db
+        with:
+          project_id: my-rnd
+
+      - name: Retrieve the central GitHub App key without printing it
+        shell: bash
+        run: |
+          set -euo pipefail
+          key_file="$RUNNER_TEMP/service-bridge-private-key.pem"
+          gcloud secrets versions access 1 --secret=service-bridge-private-key --project=my-rnd --out-file="$key_file"
+          test -s "$key_file"
+          while IFS= read -r line; do echo "::add-mask::$line"; done < "$key_file"
+          {
+            echo 'SERVICE_BRIDGE_PRIVATE_KEY<<SERVICE_BRIDGE_KEY_EOF'
+            cat "$key_file"
+            echo 'SERVICE_BRIDGE_KEY_EOF'
+          } >> "$GITHUB_ENV"
+          rm -f "$key_file"
+
+      - name: Mint a short-lived token for Master Drive Manager only
+        id: app_token
+        uses: actions/create-github-app-token@f8d387b68d61c58ab83c6c016672934102569859
+        with:
+          app-id: 6428093
+          private-key: ${{ env.SERVICE_BRIDGE_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: master-drive-manager
+          permission-contents: write
+
+      - name: Clear private-key environment for subsequent steps
+        run: echo 'SERVICE_BRIDGE_PRIVATE_KEY=' >> "$GITHUB_ENV"
+
+      - name: Directly dispatch PREVIEW requests to Master Drive Manager
+        env:
+          GH_APP_TOKEN: ${{ steps.app_token.outputs.token }}
+          ROLLBACK_PLAN_PATH: bridge-artifact/rollback_plan.json
+          PLAN_ARTIFACT_ID: ${{ needs.plan.outputs.artifact_id }}
+          PLAN_ARTIFACT_DIGEST: ${{ needs.plan.outputs.artifact_digest }}
+        run: python .github/scripts/service_bridge_dispatch.py preview
+
+  dispatch_apply:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      github.event_name == 'issues' && github.event.action == 'edited' &&
+      github.event.sender.login == github.repository_owner &&
+      github.event.issue.user.login == github.repository_owner &&
+      startsWith(github.event.issue.title, '[ROLLBACK PLAN]') &&
+      !contains(github.event.issue.body, 'SERVICE_BRIDGE_APPROVAL_SOURCE=MANUAL_COMMENT') &&
+      contains(github.event.changes.body.from, 'SERVICE_BRIDGE_STATUS=PREVIEW_READY') &&
+      contains(github.event.issue.body, 'SERVICE_BRIDGE_APPROVE_BATCH=')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+
+      - name: Run Service Bridge and rollback unit tests
+        run: |
+          python -m unittest discover -s .github/scripts/tests -p 'test_service_bridge_*.py'
+          python -m unittest discover -s .github/scripts/tests -p 'test_rollback_plan.py'
+          python -m unittest discover -s .github/scripts/tests -p 'test_rollback_ui.py'
+          python -m unittest discover -s .github/scripts/tests -p 'test_undo_redo.py'
+
+      - name: Authenticate to the dedicated main-only Service Bridge WIF identity
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/556961090749/locations/global/workloadIdentityPools/service-bridge-pool/providers/github-actions-main-only
+          service_account: service-bridge-wif@my-rnd.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/cloud-platform
+          create_credentials_file: true
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db
+        with:
+          project_id: my-rnd
+
+      - name: Retrieve the central GitHub App key without printing it
+        shell: bash
+        run: |
+          set -euo pipefail
+          key_file="$RUNNER_TEMP/service-bridge-private-key.pem"
+          gcloud secrets versions access 1 --secret=service-bridge-private-key --project=my-rnd --out-file="$key_file"
+          test -s "$key_file"
+          while IFS= read -r line; do echo "::add-mask::$line"; done < "$key_file"
+          {
+            echo 'SERVICE_BRIDGE_PRIVATE_KEY<<SERVICE_BRIDGE_KEY_EOF'
+            cat "$key_file"
+            echo 'SERVICE_BRIDGE_KEY_EOF'
+          } >> "$GITHUB_ENV"
+          rm -f "$key_file"
+
+      - name: Mint a short-lived token for Master Drive Manager only
+        id: app_token
+        uses: actions/create-github-app-token@f8d387b68d61c58ab83c6c016672934102569859
+        with:
+          app-id: 6428093
+          private-key: ${{ env.SERVICE_BRIDGE_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: master-drive-manager
+          permission-contents: write
+
+      - name: Clear private-key environment for subsequent steps
+        run: echo 'SERVICE_BRIDGE_PRIVATE_KEY=' >> "$GITHUB_ENV"
+
+      - name: Directly dispatch owner-approved APPLY request to Master Drive Manager
+        env:
+          GH_APP_TOKEN: ${{ steps.app_token.outputs.token }}
+        run: python .github/scripts/service_bridge_dispatch.py apply
+
+  cancel_unapplied:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      github.event.action == 'closed' &&
+      github.event.sender.login == github.repository_owner &&
+      github.event.issue.user.login == github.repository_owner &&
+      startsWith(github.event.issue.title, '[ROLLBACK PLAN]') &&
+      contains(github.event.issue.body, 'UNDO_REDO_ACTION=') &&
+      contains(github.event.issue.body, 'SERVICE_BRIDGE_STATUS=PREVIEW_READY') &&
+      !contains(github.event.issue.body, 'SERVICE_BRIDGE_APPROVE_BATCH=')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Load validated service-neutral configuration
+        id: service_config
+        run: python .github/scripts/load_undo_redo_config.py github-output
+      - name: Authenticate read-only Drive source verification
+        id: drive_auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/556961090749/locations/global/workloadIdentityPools/github-automation-pool/providers/github-oidc-provider
+          service_account: github-automation-sa@my-rnd.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/drive.readonly
+          create_credentials_file: false
+      - name: Cancel only an unapproved operation whose live source is unchanged
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_EVENT_PATH: ${{ github.event_path }}
+          ACCESS_TOKEN: ${{ steps.drive_auth.outputs.access_token }}
+          DRIVE_FOLDER_ID: ${{ steps.service_config.outputs.drive_folder_id }}
+          DRIVE_FOLDER_NAME: ${{ steps.service_config.outputs.drive_folder_name }}
+          PROJECT_NAME: ${{ steps.service_config.outputs.project_name }}
+          DRIVE_SYNC_MANIFEST_PATH: ${{ steps.service_config.outputs.manifest_path }}
+        run: python .github/scripts/undo_redo.py cancel-unapplied

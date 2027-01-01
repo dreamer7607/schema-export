@@ -1,0 +1,132 @@
+name: Drive to GitHub Sync
+
+on:
+  issues:
+    types: [edited]
+  workflow_dispatch:
+    inputs:
+      command:
+        description: "PREVIEW first; SYNC only after exact approval"
+        required: true
+        type: choice
+        options: [PREVIEW, SYNC]
+        default: PREVIEW
+      request_id:
+        description: "Exact PREVIEW request UUID"
+        required: false
+        type: string
+      expected_head:
+        description: "Exact main SHA from PREVIEW"
+        required: false
+        type: string
+      preview_run_id:
+        description: "Successful PREVIEW run ID"
+        required: false
+        type: string
+      approved_add:
+        description: "Exact approved added paths, separated by semicolons"
+        required: false
+        type: string
+      approved_modify:
+        description: "Exact approved modified paths, separated by semicolons"
+        required: false
+        type: string
+      approved_delete:
+        description: "Exact approved deleted paths, separated by semicolons"
+        required: false
+        type: string
+      approved_manifest:
+        description: "Approve V2 manifest update only when PREVIEW reports one"
+        required: false
+        type: boolean
+        default: false
+      confirm_push:
+        description: "Explicitly approve the exact PREVIEW result for Push"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  actions: read
+  contents: write
+  issues: write
+  id-token: write
+
+concurrency:
+  group: undo-redo-${{ github.repository }}-drive-transaction
+  queue: max
+
+jobs:
+  sync:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner) ||
+      (github.event_name == 'issues' && github.event.action == 'edited' &&
+       github.event.sender.login == github.repository_owner &&
+       !github.event.issue.pull_request &&
+       github.event.issue.number == 1)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact current main
+        uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Load validated service-neutral configuration
+        id: service_config
+        run: python .github/scripts/load_undo_redo_config.py github-output
+
+      - id: auth
+        name: Authenticate to Google Drive with repository-scoped WIF
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/556961090749/locations/global/workloadIdentityPools/github-automation-pool/providers/github-oidc-provider
+          service_account: github-automation-sa@my-rnd.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/drive.readonly
+          create_credentials_file: false
+
+      - name: PREVIEW or exact-approved SYNC (V2)
+        id: sync
+        env:
+          ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          DRIVE_FOLDER_ID: ${{ steps.service_config.outputs.drive_folder_id }}
+          CONTROL_ISSUE_NUMBER: ${{ steps.service_config.outputs.control_issue_number }}
+          CONTROL_WORKFLOW_PATH: ".github/workflows/drive-sync.yml"
+          EXCLUDE_CONFIG_YAML: "true"
+          EXCLUDE_LOG_DATA: "true"
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_EVENT_PATH: ${{ github.event_path }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          INPUT_COMMAND: ${{ inputs.command }}
+          INPUT_REQUEST_ID: ${{ inputs.request_id }}
+          INPUT_EXPECTED_HEAD: ${{ inputs.expected_head }}
+          INPUT_PREVIEW_RUN_ID: ${{ inputs.preview_run_id }}
+          INPUT_APPROVED_ADD: ${{ inputs.approved_add }}
+          INPUT_APPROVED_MODIFY: ${{ inputs.approved_modify }}
+          INPUT_APPROVED_DELETE: ${{ inputs.approved_delete }}
+          INPUT_APPROVED_MANIFEST: ${{ inputs.approved_manifest }}
+          INPUT_CONFIRM_PUSH: ${{ inputs.confirm_push }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          DRIVE_SYNC_MANIFEST_PATH: ${{ steps.service_config.outputs.manifest_path }}
+        run: python .github/scripts/drive_sync_v2.py
+
+      - name: Store exact PREVIEW snapshot for SYNC validation
+        if: steps.sync.outputs.mode == 'PREVIEW'
+        uses: actions/upload-artifact@v6
+        with:
+          name: drive-sync-v2-preview-${{ steps.sync.outputs.request_id }}
+          path: preview.json
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: Record the committed file state in Undo/Redo history
+        if: steps.sync.outputs.pushed_commit != ''
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PUSHED_COMMIT: ${{ steps.sync.outputs.pushed_commit }}
+        run: python .github/scripts/undo_redo.py record-sync

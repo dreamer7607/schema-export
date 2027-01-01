@@ -1,0 +1,22 @@
+name: Undo previous file state
+description: Restore the previous distinct Google Drive file state recorded by GitHub.
+title: "[ROLLBACK PLAN] Undo previous file state"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This performs Ctrl+Z for the managed Drive file state in this repository.
+        The system resolves the previous distinct file state from the Undo/Redo history.
+        Creating this Issue runs PREVIEW only. Google Drive is not changed.
+        Review the exact CREATE/DELETE list. Comment exactly /approve to authorize Drive APPLY.
+        The later Drive Sync Push and automatic Build/Deploy remain separate approval steps.
+  - type: textarea
+    id: undo_request
+    attributes:
+      label: Undo request
+      description: Leave the control value unchanged.
+      value: |
+        UNDO_REDO_ACTION=UNDO
+        TARGET_COMMIT=UNDO_REDO
+    validations:
+      required: true

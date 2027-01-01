@@ -1,0 +1,111 @@
+name: Service Bridge Rollback Callback
+
+on:
+  repository_dispatch:
+    types: [mdm.rollback.preview, mdm.rollback.applied, mdm.rollback.failed]
+
+permissions:
+  actions: read
+  contents: read
+  issues: write
+  id-token: write
+
+concurrency:
+  group: undo-redo-${{ github.repository }}-drive-transaction
+  queue: max
+
+jobs:
+  callback:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      startsWith(github.event.sender.login, format('{0}-service-bridge', github.repository_owner)) &&
+      endsWith(github.event.sender.login, '[bot]') &&
+      github.event.client_payload.source_repository == format('{0}/master-drive-manager', github.repository_owner)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Load validated service-neutral configuration
+        id: service_config
+        run: python .github/scripts/load_undo_redo_config.py github-output
+
+      - name: Authenticate read-only Drive verification
+        if: github.event.action != 'mdm.rollback.failed' || github.event.client_payload.mode == 'APPLY'
+        id: drive_auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/556961090749/locations/global/workloadIdentityPools/github-automation-pool/providers/github-oidc-provider
+          service_account: github-automation-sa@my-rnd.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/drive.readonly
+          create_credentials_file: false
+
+      - name: Download immutable planner artifact
+        if: github.event.action != 'mdm.rollback.failed'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ github.event.client_payload.artifact.id }}
+          ARTIFACT_DIGEST: ${{ github.event.client_payload.artifact.digest }}
+          EXPECTED_ARTIFACT_NAME: drive-rollback-plan-issue-${{ github.event.client_payload.source.issue_number }}
+          EXPECTED_ARTIFACT_RUN_ID: ${{ github.event.client_payload.source.run_id }}
+          ARTIFACT_DESTINATION: bridge-artifact
+        run: python .github/scripts/download_verified_artifact.py
+
+      - name: Verify callback correlation and exact Drive state
+        if: github.event.action != 'mdm.rollback.failed'
+        id: verify
+        env:
+          ACCESS_TOKEN: ${{ steps.drive_auth.outputs.access_token }}
+          DRIVE_FOLDER_ID: ${{ github.event.client_payload.plan.folder_id }}
+          DRIVE_FOLDER_NAME: ${{ steps.service_config.outputs.drive_folder_name }}
+          PROJECT_NAME: ${{ steps.service_config.outputs.project_name }}
+          GITHUB_TOKEN: ${{ github.token }}
+          ROLLBACK_PLAN_PATH: bridge-artifact/rollback_plan.json
+          PLAN_ARTIFACT_ID: ${{ github.event.client_payload.artifact.id }}
+          PLAN_ARTIFACT_DIGEST: ${{ github.event.client_payload.artifact.digest }}
+          APPROVED_PLAN_HASH: ${{ github.event.client_payload.result.data.approved_plan_hash }}
+          DRIVE_SYNC_MANIFEST_PATH: ${{ steps.service_config.outputs.manifest_path }}
+        run: python .github/scripts/service_bridge_verify.py
+
+      - name: Reserve Undo/Redo after successful MDM PREVIEW and Drive readback
+        id: reserve
+        if: github.event.action == 'mdm.rollback.preview' && steps.verify.outcome == 'success'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_EVENT_PATH: ${{ github.event_path }}
+        run: python .github/scripts/undo_redo.py reserve-callback
+
+      - name: Reconcile failed Undo/Redo APPLY against live Drive after Apps Script has stopped
+        id: reconcile
+        if: github.event.action == 'mdm.rollback.failed' && github.event.client_payload.mode == 'APPLY'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_EVENT_PATH: ${{ github.event_path }}
+          ACCESS_TOKEN: ${{ steps.drive_auth.outputs.access_token }}
+          DRIVE_FOLDER_ID: ${{ github.event.client_payload.plan.folder_id }}
+          DRIVE_FOLDER_NAME: ${{ steps.service_config.outputs.drive_folder_name }}
+          PROJECT_NAME: ${{ steps.service_config.outputs.project_name }}
+          DRIVE_SYNC_MANIFEST_PATH: ${{ steps.service_config.outputs.manifest_path }}
+        run: python .github/scripts/undo_redo.py reconcile-failed
+
+      - name: Record callback and approval state
+        if: always()
+        uses: actions/github-script@v8
+        env:
+          VERIFY_OUTCOME: ${{ steps.verify.outcome }}
+          VERIFY_STATUS: ${{ steps.verify.outputs.status }}
+          VERIFY_PLAN_HASH: ${{ steps.verify.outputs.plan_hash }}
+          VERIFY_BATCH_SUMMARIES: ${{ steps.verify.outputs.batch_summaries }}
+          VERIFY_SUMMARY: ${{ steps.verify.outputs.summary }}
+          VERIFY_EXPECTED_HEAD: ${{ steps.verify.outputs.expected_head }}
+          UNDO_REDO_RESERVE_OUTCOME: ${{ steps.reserve.outcome }}
+          UNDO_REDO_RECONCILE_OUTCOME: ${{ steps.reconcile.outputs.outcome }}
+        with:
+          script: |
+            await require(process.cwd() + '/.github/scripts/service_bridge_callback.js')({ github, context });

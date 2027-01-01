@@ -1,0 +1,22 @@
+name: Redo next file state
+description: Restore the next file state after an Undo using the GitHub-managed history.
+title: "[ROLLBACK PLAN] Redo next file state"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This performs Ctrl+Y for the managed Drive file state in this repository.
+        The system resolves the next redoable file state from the Undo/Redo history.
+        Creating this Issue runs PREVIEW only. Google Drive is not changed.
+        Review the exact CREATE/DELETE list. Comment exactly /approve to authorize Drive APPLY.
+        The later Drive Sync Push and automatic Build/Deploy remain separate approval steps.
+  - type: textarea
+    id: redo_request
+    attributes:
+      label: Redo request
+      description: Leave the control value unchanged.
+      value: |
+        UNDO_REDO_ACTION=REDO
+        TARGET_COMMIT=UNDO_REDO
+    validations:
+      required: true

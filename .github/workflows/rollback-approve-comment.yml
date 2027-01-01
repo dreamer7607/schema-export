@@ -1,0 +1,96 @@
+name: GPT-Free Previous Drive Version Rollback Approval
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  actions: read
+  contents: read
+  issues: write
+  id-token: write
+
+concurrency:
+  group: undo-redo-${{ github.repository }}-drive-transaction
+  queue: max
+
+jobs:
+  approve:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      github.event.issue.pull_request == null &&
+      github.event.issue.user.login == github.repository_owner &&
+      github.event.sender.login == github.repository_owner &&
+      github.event.comment.user.login == github.repository_owner &&
+      github.event.comment.body == '/approve' &&
+      startsWith(github.event.issue.title, '[ROLLBACK PLAN]') &&
+      (contains(github.event.issue.body, 'ROLLBACK_UI_SOURCE=PREVIOUS_DRIVE_VERSION') ||
+       contains(github.event.issue.body, 'UNDO_REDO_ACTION=UNDO') ||
+       contains(github.event.issue.body, 'UNDO_REDO_ACTION=REDO'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Compile and test rollback approval code
+        run: |
+          python -m compileall -q .github/scripts
+          python -m unittest discover -s .github/scripts/tests -p 'test_service_bridge_*.py'
+          python -m unittest discover -s .github/scripts/tests -p 'test_rollback_plan.py'
+          python -m unittest discover -s .github/scripts/tests -p 'test_rollback_ui.py'
+          python -m unittest discover -s .github/scripts/tests -p 'test_undo_redo.py'
+
+      - name: Authenticate to the dedicated main-only Service Bridge WIF identity
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/556961090749/locations/global/workloadIdentityPools/service-bridge-pool/providers/github-actions-main-only
+          service_account: service-bridge-wif@my-rnd.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/cloud-platform
+          create_credentials_file: true
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db
+        with:
+          project_id: my-rnd
+
+      - name: Retrieve the central GitHub App key without printing it
+        shell: bash
+        run: |
+          set -euo pipefail
+          key_file="$RUNNER_TEMP/service-bridge-private-key.pem"
+          gcloud secrets versions access 1 --secret=service-bridge-private-key --project=my-rnd --out-file="$key_file"
+          test -s "$key_file"
+          while IFS= read -r line; do echo "::add-mask::$line"; done < "$key_file"
+          {
+            echo 'SERVICE_BRIDGE_PRIVATE_KEY<<SERVICE_BRIDGE_KEY_EOF'
+            cat "$key_file"
+            echo 'SERVICE_BRIDGE_KEY_EOF'
+          } >> "$GITHUB_ENV"
+          rm -f "$key_file"
+
+      - name: Mint a short-lived token for Master Drive Manager only
+        id: app_token
+        uses: actions/create-github-app-token@f8d387b68d61c58ab83c6c016672934102569859
+        with:
+          app-id: 6428093
+          private-key: ${{ env.SERVICE_BRIDGE_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: master-drive-manager
+          permission-contents: write
+
+      - name: Clear private-key environment for subsequent steps
+        run: echo 'SERVICE_BRIDGE_PRIVATE_KEY=' >> "$GITHUB_ENV"
+
+      - name: Dispatch next reviewed batch and release lock for callback verification
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GH_APP_TOKEN: ${{ steps.app_token.outputs.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_REF: ${{ github.ref }}
+          GITHUB_EVENT_PATH: ${{ github.event_path }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: python .github/scripts/rollback_ui.py apply-comment

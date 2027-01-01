@@ -1,0 +1,1 @@
+__pycache__/\n*.py[cod]\n.env\n.env.*\ncredentials.json\n*.pem\n*.key\n

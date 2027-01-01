@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "engine_version": "1.0.9",
+  "canonical_repository": "dreamer7607/master-drive-manager",
+  "canonical_directory": ".github/shared/undo-redo",
+  "files": [
+    {
+      "service_path": ".github/scripts/load_undo_redo_config.py",
+      "canonical_path": ".github/shared/undo-redo/load_undo_redo_config.py",
+      "sha256": "64b5246b27ffa8140b65af5a7069a826dfd1d708e58463840d6e27fc6acbf067",
+      "bytes": 2298
+    },
+    {
+      "service_path": ".github/scripts/undo_redo.py",
+      "canonical_path": ".github/shared/undo-redo/undo_redo.py",
+      "sha256": "63d8d1ea736361480c524d1b049fd3757f7ed370c93f5175e96d4c70202e0bec",
+      "bytes": 27169
+    },
+    {
+      "service_path": ".github/scripts/undo_redo_core.py",
+      "canonical_path": ".github/shared/undo-redo/undo_redo_core.py",
+      "sha256": "b156b2ae7b0c47cff1bc8a84367a67a97235fd7c53980ef471c88558bd1996f5",
+      "bytes": 14708
+    },
+    {
+      "service_path": ".github/scripts/rollback_plan.py",
+      "canonical_path": ".github/shared/undo-redo/rollback_plan.py",
+      "sha256": "87b79717ac69d04fb86f3d4557d6d6688a19a4e35d3f6002c29ffcaf92a650d7",
+      "bytes": 14320
+    },
+    {
+      "service_path": ".github/scripts/rollback_plan_core.py",
+      "canonical_path": ".github/shared/undo-redo/rollback_plan_core.py",
+      "sha256": "8ae4644c397ac435f8e9588d7a25833e64339e33ae6080587ae34d048b52ebcd",
+      "bytes": 7923
+    },
+    {
+      "service_path": ".github/scripts/rollback_ui.py",
+      "canonical_path": ".github/shared/undo-redo/rollback_ui.py",
+      "sha256": "045b15f09dd368da98efe7ad7db9203aceb6f5b298e9a6a62048e958e2c5daa6",
+      "bytes": 12551
+    },
+    {
+      "service_path": ".github/scripts/service_bridge_dispatch.py",
+      "canonical_path": ".github/shared/undo-redo/service_bridge_dispatch.py",
+      "sha256": "c0eb9630ed1c6512f0279280926f8ac107cf3b668f1b89f16d04ba5bf209b295",
+      "bytes": 9581
+    },
+    {
+      "service_path": ".github/scripts/service_bridge_verify.py",
+      "canonical_path": ".github/shared/undo-redo/service_bridge_verify.py",
+      "sha256": "c214b5cbff8383cceb27e1e725a55f03a111ba1ac6fd758a74dd60f8f54dae39",
+      "bytes": 12376
+    },
+    {
+      "service_path": ".github/scripts/service_bridge_callback.js",
+      "canonical_path": ".github/shared/undo-redo/service_bridge_callback.js",
+      "sha256": "1696f55b2ec9c80444c880b16935fb3ab1fbbb6f2428f76431d40a62bd1c7bd6",
+      "bytes": 7628
+    },
+    {
+      "service_path": ".github/scripts/drive_sync_v2.py",
+      "canonical_path": ".github/shared/undo-redo/drive_sync_v2.py",
+      "sha256": "fb7ce485825f4b084ad3fde75d62f8f8525bbf78b3abbbd9dfbe759e03483a6f",
+      "bytes": 35882
+    },
+    {
+      "service_path": ".github/workflows/rollback.yml",
+      "canonical_path": ".github/shared/undo-redo/workflows/rollback.yml",
+      "sha256": "c96f5bdb023bcb090579e80e35172b98e9cf214564312daf620d32487e3dbafe",
+      "bytes": 14128
+    },
+    {
+      "service_path": ".github/workflows/drive-sync.yml",
+      "canonical_path": ".github/shared/undo-redo/workflows/drive-sync.yml",
+      "sha256": "8818b57769ea4cfb8cb9ff4ef38b996d19baff3050ea4e2117e5f542b44ed26c",
+      "bytes": 4898
+    },
+    {
+      "service_path": ".github/workflows/rollback-approve-comment.yml",
+      "canonical_path": ".github/shared/undo-redo/workflows/rollback-approve-comment.yml",
+      "sha256": "992a9c1a0ba19a09eed37ab6b7e803d8946ac4a8b279a48e054d4b385235c638",
+      "bytes": 3889
+    },
+    {
+      "service_path": ".github/workflows/service-bridge-callback.yml",
+      "canonical_path": ".github/shared/undo-redo/workflows/service-bridge-callback.yml",
+      "sha256": "c621e71e108862029d3245b784a628370b89b81ad9812cc8a8bc49749aed91a3",
+      "bytes": 5271
+    },
+    {
+      "service_path": ".github/workflows/undo-redo-maintenance.yml",
+      "canonical_path": ".github/shared/undo-redo/workflows/undo-redo-maintenance.yml",
+      "sha256": "007e581892a2fdf0bd95bff16479ca9c755b8f22c824aab09784d493f257a279",
+      "bytes": 2126
+    },
+    {
+      "service_path": ".github/ISSUE_TEMPLATE/undo.yml",
+      "canonical_path": ".github/shared/undo-redo/issue-templates/undo.yml",
+      "sha256": "cb8a561a7fb57023eb311a308ace7970ae4f14bfbbeab0b89936a570d87c7ea2",
+      "bytes": 911
+    },
+    {
+      "service_path": ".github/ISSUE_TEMPLATE/redo.yml",
+      "canonical_path": ".github/shared/undo-redo/issue-templates/redo.yml",
+      "sha256": "abbee9b88d5e556fbf65ede47f6a04fd7350b70fea20d5771a9cdfe71a7bb537",
+      "bytes": 901
+    },
+    {
+      "service_path": ".github/scripts/download_verified_artifact.py",
+      "canonical_path": ".github/shared/undo-redo/download_verified_artifact.py",
+      "sha256": "b9967f7eeade5c8a7348ac93b1f59a1d53c0cbdfd5bdc164a28420616178ca07",
+      "bytes": 3429
+    }
+  ]
+}
