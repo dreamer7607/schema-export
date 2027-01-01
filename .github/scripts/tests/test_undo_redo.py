@@ -212,7 +212,7 @@ class IntegrationGuardrailTests(unittest.TestCase):
         root = pathlib.Path(__file__).resolve().parents[3]
         lock = json.loads((root / ".github/undo-redo-engine-lock.json").read_text(encoding="utf-8"))
         self.assertEqual(lock["canonical_repository"], "dreamer7607/master-drive-manager")
-        self.assertEqual(lock["engine_version"], "1.0.9")
+        self.assertEqual(lock["engine_version"], "1.0.10")
         for item in lock["files"]:
             raw = (root / item["service_path"]).read_bytes()
             with self.subTest(path=item["service_path"]):

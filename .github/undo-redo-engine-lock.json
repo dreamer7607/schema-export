@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "engine_version": "1.0.9",
+  "engine_version": "1.0.10",
   "canonical_repository": "dreamer7607/master-drive-manager",
   "canonical_directory": ".github/shared/undo-redo",
   "files": [
@@ -25,8 +25,8 @@
     {
       "service_path": ".github/scripts/rollback_plan.py",
       "canonical_path": ".github/shared/undo-redo/rollback_plan.py",
-      "sha256": "87b79717ac69d04fb86f3d4557d6d6688a19a4e35d3f6002c29ffcaf92a650d7",
-      "bytes": 14320
+      "sha256": "1a3c955b7e2f3fe5aa20d4405dd53835bac8532e7eeb9fe06a69ac0ca7bf5496",
+      "bytes": 14915
     },
     {
       "service_path": ".github/scripts/rollback_plan_core.py",
@@ -61,8 +61,8 @@
     {
       "service_path": ".github/scripts/drive_sync_v2.py",
       "canonical_path": ".github/shared/undo-redo/drive_sync_v2.py",
-      "sha256": "fb7ce485825f4b084ad3fde75d62f8f8525bbf78b3abbbd9dfbe759e03483a6f",
-      "bytes": 35882
+      "sha256": "85a8273b8cb1460150b0eefcfdf97e22ea3e095ad7a9586b7eacb9e7ec77bb83",
+      "bytes": 36532
     },
     {
       "service_path": ".github/workflows/rollback.yml",

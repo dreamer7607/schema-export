@@ -27,7 +27,7 @@ API = "https://www.googleapis.com/drive/v3/files"
 SCHEMA_VERSION = 2
 MANIFEST_PATH = os.environ.get("DRIVE_SYNC_MANIFEST_PATH", ".drive-sync-manifest.json")
 OWNER = os.environ.get("GITHUB_REPOSITORY_OWNER", os.environ.get("GITHUB_REPOSITORY", "local/test").split("/", 1)[0])
-EXCLUDED_DIRS = {
+DEFAULT_EXCLUDED_DIRS = {
     ".git", ".github", ".venv", "venv", "env", "__pycache__", "logs",
     "backup_history", "old_backup", "backup", "build", "dist",
     "node_modules", "log_data", ".vscode", ".idea"
@@ -43,8 +43,17 @@ DEFAULT_EXCLUDED_PATTERNS = [
 
 
 def get_exclusions(env=None):
-    env = os.environ if env is None else env
-    dirs = set(EXCLUDED_DIRS)
+    if env is None:
+        env = dict(os.environ)
+        config_path = pathlib.Path(env.get("UNDO_REDO_CONFIG", ".github/undo-redo-config.json"))
+        if config_path.exists():
+            config = json.loads(config_path.read_text(encoding="utf-8"))
+            overrides = config.get("sync_exclusions", {})
+            allowed = {"EXCLUDE_CONFIG_YAML", "EXCLUDE_LOG_DATA"}
+            if not isinstance(overrides, dict) or set(overrides) - allowed or any(type(v) is not bool for v in overrides.values()):
+                raise SystemExit("ERROR: Invalid service sync_exclusions policy.")
+            env.update({key: str(value).lower() for key, value in overrides.items()})
+    dirs = set(DEFAULT_EXCLUDED_DIRS)
     patterns = list(DEFAULT_EXCLUDED_PATTERNS)
     if str(env.get("EXCLUDE_LOG_DATA", "true")).strip().lower() in ("false", "0", "no"):
         dirs.discard("log_data")
