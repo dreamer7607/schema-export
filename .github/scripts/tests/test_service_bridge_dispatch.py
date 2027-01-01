@@ -24,12 +24,12 @@ class ServiceBridgeDispatchTests(unittest.TestCase):
             dispatch.state_fields(dispatch.BEGIN + "\n" + dispatch.END + "\n" + dispatch.BEGIN)
 
     def test_preview_dispatch_is_one_event_for_all_batches(self):
-        event = {"action": "opened", "sender": {"login": "dreamer7607"},
-                 "issue": {"number": 12, "title": "[ROLLBACK PLAN] test", "user": {"login": "dreamer7607"}},
+        event = {"action": "opened", "sender": {"login": dispatch.OWNER},
+                 "issue": {"number": 12, "title": "[ROLLBACK PLAN] test", "user": {"login": dispatch.OWNER}},
                  "repository": {"full_name": dispatch.REPO}}
         plan = {"status": "PREVIEW_ONLY", "repository": dispatch.REPO, "branch": "main",
                 "request_id": "123e4567-e89b-42d3-a456-426614174000", "target_commit": "b" * 40,
-                "current_head": "c" * 40, "drive_folder_id": "1FzlUbNwPBm2ekikDmfgmio42Q_3fLulP",
+                "current_head": "c" * 40, "drive_folder_id": dispatch.SERVICE_CONFIG["drive_folder_id"],
                 "batches": [{"batch_number": 1}, {"batch_number": 2}]}
         with tempfile.TemporaryDirectory() as directory:
             event_path = pathlib.Path(directory) / "event.json"
@@ -51,7 +51,7 @@ class ServiceBridgeDispatchTests(unittest.TestCase):
     def test_apply_dispatch_includes_repository_name_required_by_mdm(self):
         plan_hash = "a" * 64
         request_id = "123e4567-e89b-42d3-a456-426614174000"
-        folder_id = "1FzlUbNwPBm2ekikDmfgmio42Q_3fLulP"
+        folder_id = dispatch.SERVICE_CONFIG["drive_folder_id"]
         state = (
             dispatch.BEGIN + "\n"
             "SERVICE_BRIDGE_STATUS=PREVIEW_READY\n"
@@ -75,10 +75,10 @@ class ServiceBridgeDispatchTests(unittest.TestCase):
         )
         event = {
             "action": "edited",
-            "sender": {"login": "dreamer7607"},
+            "sender": {"login": dispatch.OWNER},
             "changes": {"body": {"from": previous_body}},
             "issue": {"number": 24, "title": "[ROLLBACK PLAN] test",
-                      "user": {"login": "dreamer7607"}, "body": current_body},
+                      "user": {"login": dispatch.OWNER}, "body": current_body},
             "repository": {"full_name": dispatch.REPO},
         }
         with tempfile.TemporaryDirectory() as directory:
@@ -92,7 +92,7 @@ class ServiceBridgeDispatchTests(unittest.TestCase):
                 dispatch.apply()
         self.assertEqual(len(sent), 1)
         self.assertEqual(sent[0]["source"]["repository"], dispatch.REPO)
-        self.assertEqual(sent[0]["source"]["repository_name"], "motivation-profile")
+        self.assertEqual(sent[0]["source"]["repository_name"], dispatch.REPO.split("/", 1)[1])
 
 
 if __name__ == "__main__":
